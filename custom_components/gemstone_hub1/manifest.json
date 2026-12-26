@@ -3,11 +3,12 @@
   "name": "Gemstone Lights Hub1",
   "codeowners": ["@coreyjansen"],
   "config_flow": true,
-  "dependencies": ["network"],
+  "after_dependencies": ["frontend"],
+  "dependencies": ["http", "network", "websocket_api"],
   "documentation": "https://github.com/coreyjansen/homeassistant-gemstone-hub1",
   "integration_type": "device",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/coreyjansen/homeassistant-gemstone-hub1/issues",
   "requirements": ["tinytuya==1.22.0"],
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

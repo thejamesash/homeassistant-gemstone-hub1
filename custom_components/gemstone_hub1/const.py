@@ -40,6 +40,8 @@ POWER_ON_SETTLE: Final = 2.5
 LISTEN_HEARTBEAT: Final = 9.0
 LISTEN_RECONNECT_DELAY: Final = 5.0
 LISTEN_PAUSE: Final = 600.0
+# Asked for once per connection: ten timers and the strip settings.
+LISTEN_EXTRA_DPS: Final = tuple(range(102, 113))
 
 SCAN_INTERVAL: Final = timedelta(seconds=30)
 
@@ -168,6 +170,10 @@ def direction_name(animation: int, direction: int) -> str | None:
     return options[direction]
 
 
+# Folder of the patterns people saved themselves (see saved.py).
+MY_PATTERNS_FOLDER: Final = "My patterns"
+SIGNAL_SAVED_CHANGED: Final = f"{DOMAIN}_saved_changed"
+
 SERVICE_PLAY_LIBRARY_PATTERN: Final = "play_library_pattern"
 SERVICE_PLAY_PATTERN: Final = "play_pattern"
 SERVICE_SEND_RAW_PATTERN: Final = "send_raw_pattern"
@@ -187,3 +193,4 @@ ATTR_DP101: Final = "dp101"
 ATTR_ANIMATION_ID: Final = "animation_id"
 ATTR_DIRECTION_NAME: Final = "direction_name"
 ATTR_PATTERN_COLORS: Final = "pattern_colors"
+ATTR_PATTERN_BACKGROUND: Final = "pattern_background"

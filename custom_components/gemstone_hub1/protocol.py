@@ -34,7 +34,7 @@ Pattern blob layout (DP 101 type 0x03, base64 encoded):
     offset 8     direction
     offset 9     speed
     offset 10    brightness
-    offset 11    0x03                  section marker
+    offset 11    0x03                  section marker (0x00 from newer apps)
     offset 12    N                     number of colour pieces
     offset 13    N x (R, G, B, W)      colour sequence the animation scrolls
 """
@@ -242,10 +242,11 @@ class Pattern:
                 f"pattern blob has non-zero reserved bytes 0x{blob[1]:02x} 0x{blob[2]:02x} "
                 "at offsets 1-2"
             )
-        if blob[11] != _SECTION_MARKER:
+        # Newer versions of the app write 0x00 here. The hub takes either.
+        if blob[11] not in (_SECTION_MARKER, 0x00):
             raise ValueError(
                 f"pattern blob has wrong section marker 0x{blob[11]:02x} at offset 11, "
-                f"expected 0x{_SECTION_MARKER:02x}"
+                f"expected 0x{_SECTION_MARKER:02x} or 0x00"
             )
         count = blob[12]
         expected = _HEADER_LEN + 4 * count

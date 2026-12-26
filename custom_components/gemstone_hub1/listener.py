@@ -23,6 +23,7 @@ from typing import Any
 import tinytuya
 
 from .const import (
+    LISTEN_EXTRA_DPS,
     LISTEN_HEARTBEAT,
     LISTEN_PAUSE,
     LISTEN_RECONNECT_DELAY,
@@ -98,6 +99,9 @@ class HubListener:
             return
         self.connected = True
         self._handle(first)
+        # Timers and the strip settings are not part of a status. Asking for them
+        # changes nothing; whatever comes back is announced like the rest.
+        device.updatedps(list(LISTEN_EXTRA_DPS), nowait=True)
         beat = time.monotonic()
         while not self._stop.is_set() and time.monotonic() >= self._paused_until:
             if time.monotonic() - beat >= LISTEN_HEARTBEAT:

@@ -86,10 +86,22 @@ and checks each open address with the local key, so only your hub can match.
 | `gemstone_hub1.send_raw_pattern` | Write a raw `dp101` base64 blob. |
 | `gemstone_hub1.update_library` | Same as the Update pattern library button. Returns `packs`, `patterns`, `failed` and `library_patterns`. |
 
+## Dashboard card
+
+The card loads by itself. Add it with:
+
+```yaml
+type: custom:gemstone-lights-card
+entities:
+  - light.front_lights
+  - light.back_lights
+```
+
 ## Good to know
 
-- **"Now playing" is what Home Assistant last sent.** The hub never reports which
-  pattern is running, so a pattern started from the phone app is not shown.
+- **"Now playing" follows the hub's announcements.** The hub never answers which
+  pattern is running, but it announces every change, also those made in the phone
+  app. A pattern started while Home Assistant was off shows after the next change.
 - **`rgb_color` and colour names use the RGBW path**, so pure white lights the white
   channel. `hs_color` and `xy_color` use the hub's HSV colour.
 - **New packs:** press **Update pattern library**. It fetches the public pack list from

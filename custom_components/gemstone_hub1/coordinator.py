@@ -54,6 +54,7 @@ from .protocol import (
     scale_rgbw,
     tuya_to_brightness,
 )
+from .storage import domain_data
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -263,8 +264,14 @@ class GemstoneHub1Coordinator(DataUpdateCoordinator[Hub1Data]):
                 label=item.label if item else None,
                 source=(item.folder, item.name) if item else None,
             )
+            self._note_played()
         self._generation += 1
         self._snapshot = None
+
+    def _note_played(self) -> None:
+        saved = domain_data(self.hass).saved
+        if saved is not None and self.active is not None and self.active.source:
+            saved.note_played(self.active.source)
 
     def _check_external_change(self, data: Hub1Data) -> None:
         """Forget the pattern or live colour when another controller changed the hub."""
@@ -557,6 +564,7 @@ class GemstoneHub1Coordinator(DataUpdateCoordinator[Hub1Data]):
         if active is not None:
             self.active = active
             self.live = None
+            self._note_played()
         elif live is not None:
             self.live = live
             self.active = None

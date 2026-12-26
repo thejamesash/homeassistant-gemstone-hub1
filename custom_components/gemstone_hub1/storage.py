@@ -32,6 +32,7 @@ from .const import (
     USER_LIBRARY_FILE,
 )
 from .library import PatternLibrary
+from .saved import SavedPatterns
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,6 +55,7 @@ class Hub1DomainData:
     # Held while a pack download runs, so two never run at once.
     update_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     downloaded: DownloadedInfo | None = None
+    saved: SavedPatterns | None = None
 
 
 DATA_DOMAIN: HassKey[Hub1DomainData] = HassKey(DOMAIN)

@@ -32,6 +32,7 @@ from .const import (
     ATTR_DIRECTION,
     ATTR_DIRECTION_NAME,
     ATTR_PATTERN,
+    ATTR_PATTERN_BACKGROUND,
     ATTR_PATTERN_COLORS,
     ATTR_SPEED,
     DOMAIN,
@@ -137,6 +138,7 @@ class GemstoneHub1Light(GemstoneHub1Entity, LightEntity):
                 ATTR_DIRECTION_NAME: None,
                 ATTR_SPEED: None,
                 ATTR_PATTERN_COLORS: None,
+                ATTR_PATTERN_BACKGROUND: None,
             }
         pattern = active.pattern
         return {
@@ -146,6 +148,7 @@ class GemstoneHub1Light(GemstoneHub1Entity, LightEntity):
             ATTR_DIRECTION_NAME: direction_name(pattern.animation, pattern.direction),
             ATTR_SPEED: pattern.speed,
             ATTR_PATTERN_COLORS: [list(color) for color in pattern.colors],
+            ATTR_PATTERN_BACKGROUND: list(pattern.background),
         }
 
     # Commands
@@ -280,7 +283,13 @@ class GemstoneHub1Light(GemstoneHub1Entity, LightEntity):
             )
         except ValueError as err:
             raise _invalid("invalid_pattern", err) from err
-        await self.coordinator.async_play(built)
+        # A library pattern with another speed or brightness keeps its name.
+        item = self.coordinator.library.match(built)
+        await self.coordinator.async_play(
+            built,
+            item.label if item else None,
+            (item.folder, item.name) if item else None,
+        )
 
     async def async_send_raw_pattern(self, dp101: str) -> None:
         """Play a raw DP 101 blob after checking that it decodes."""

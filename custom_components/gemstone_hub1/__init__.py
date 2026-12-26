@@ -10,8 +10,10 @@ from homeassistant.helpers.typing import ConfigType
 from .const import CONF_DEVICE_ID, CONF_LOCAL_KEY, DOMAIN
 from .coordinator import GemstoneConfigEntry, GemstoneHub1Coordinator
 from .hub import GemstoneHub1Client
+from .saved import SavedPatterns
 from .services import async_setup_services
 from .storage import domain_data, library_dir, load_library
+from .websocket import async_setup_websocket
 
 PLATFORMS: list[Platform] = [
     Platform.BUTTON,
@@ -28,6 +30,15 @@ __all__ = ["GemstoneConfigEntry"]
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the integration's actions once, for every hub."""
     async_setup_services(hass)
+    async_setup_websocket(hass)
+    saved = SavedPatterns(hass)
+    await saved.async_load()
+    domain_data(hass).saved = saved
+    if "frontend" in hass.config.components:
+        # Imported here: the card is optional, and so is the frontend.
+        from .card import async_setup_card  # noqa: PLC0415
+
+        await async_setup_card(hass)
     return True
 
 
@@ -38,6 +49,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: GemstoneConfigEntry) -> 
         load_library, library_dir(hass)
     )
     data = domain_data(hass)
+    if data.saved is not None:
+        library = data.saved.merged_into(library)
     if downloaded is not None and (
         data.downloaded is None or data.downloaded.fetched_at != downloaded.fetched_at
     ):

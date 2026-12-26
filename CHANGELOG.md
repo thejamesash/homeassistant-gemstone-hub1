@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Dashboard card with the app's controls: power, brightness, the pattern library
+  with search, favourites and recent patterns, colours, animation, speed and
+  direction, and making and saving your own patterns.
+
 ## 0.2.0
 
 - Listen for changes the hub announces, to follow patterns and colours started in

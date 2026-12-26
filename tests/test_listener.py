@@ -40,6 +40,16 @@ async def test_app_pattern_is_followed(
     assert fake_hub.writes == []
 
 
+async def test_newer_app_marker(
+    hass: HomeAssistant, init_integration: MockConfigEntry, fake_hub: FakeHub
+) -> None:
+    """Bytes captured from app 14.1.93, which writes 0x00 at offset 11."""
+    fake_hub.announce({101: "AwAAAAAAAAAA5v8ABwAAAP8AAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAA="})
+    await hass.async_block_till_done()
+    attributes = hass.states.get(LIGHT).attributes
+    assert attributes["pattern"] == "Architectural-WW / 2 ON 5 OFF WARM"
+
+
 async def test_changed_speed_keeps_the_name(
     hass: HomeAssistant, init_integration: MockConfigEntry, fake_hub: FakeHub
 ) -> None:
@@ -109,6 +119,9 @@ class FakeSocketDevice:
     def status(self) -> dict[str, Any]:
         """Return a full status."""
         return {"dps": {"20": True}}
+
+    def updatedps(self, index: list[int], nowait: bool = False) -> None:
+        """Do nothing."""
 
     def heartbeat(self, nowait: bool = True) -> None:
         """Do nothing."""

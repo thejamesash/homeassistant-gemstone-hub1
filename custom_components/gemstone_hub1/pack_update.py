@@ -229,6 +229,8 @@ async def async_update_library(hass: HomeAssistant) -> dict[str, Any]:
             patterns=result.patterns,
             failed=result.failed,
         )
+        if data.saved is not None:
+            library = data.saved.merged_into(library)
         for entry in hass.config_entries.async_loaded_entries(DOMAIN):
             entry.runtime_data.set_library(library)
     return {
