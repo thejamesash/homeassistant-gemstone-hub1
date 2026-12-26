@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1
+
+Changes in this fork (thejamesash).
+
+- Use tinytuya 1.22.0, the version Tuya Local pins, so both can be installed.
+- Support hubs that speak local Tuya protocol 3.3 as well as 3.4.
+- Set up hubs that leave out power (DP 20) until first switched on after a boot.
+
 ## 0.1.0
 
 First public release.

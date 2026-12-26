@@ -24,7 +24,7 @@ from .const import (
     RETRY_DELAY,
     SOCKET_TIMEOUT,
     TUYA_PORT,
-    TUYA_VERSION,
+    TUYA_VERSIONS,
     WRITE_GAP,
 )
 
@@ -116,6 +116,9 @@ class GemstoneHub1Client:
         self._local_key = local_key
         self._lock = asyncio.Lock()
         self._last_write = 0.0
+        # The protocol version is settled by the first status that decodes.
+        self._version = TUYA_VERSIONS[0]
+        self._version_confirmed = False
         # Instance attributes so tests can shorten them.
         self.write_gap = WRITE_GAP
         self.retry_delay = RETRY_DELAY
@@ -153,7 +156,7 @@ class GemstoneHub1Client:
             self._device_id,
             address=self._host,
             local_key=self._local_key,
-            version=TUYA_VERSION,
+            version=self._version,
             port=TUYA_PORT,
             connection_timeout=SOCKET_TIMEOUT,
             # One connection attempt and no re-sends inside tinytuya. This
@@ -170,20 +173,41 @@ class GemstoneHub1Client:
 
     def _status(self) -> dict[int, Any]:
         error: GemstoneHub1Error = CannotConnect("No attempt made")
+        key_error: InvalidKey | None = None
         for attempt in range(RETRY_COUNT + 1):
             if attempt:
                 time.sleep(self.retry_delay)
             try:
-                return self._status_once()
+                result = self._status_once()
             except GemstoneHub1Error as err:
                 error = err
+                if isinstance(err, IncompleteStatus):
+                    # It decoded, so key and version are both right.
+                    self._version_confirmed = True
+                elif isinstance(err, InvalidKey) and not self._version_confirmed:
+                    # tinytuya reports a wrong version like a wrong key, so
+                    # the next attempt uses the other version.
+                    key_error = err
+                    self._next_version()
                 _LOGGER.debug(
                     "Status from %s failed (attempt %s): %s",
                     self._host,
                     attempt + 1,
                     err,
                 )
+            else:
+                self._version_confirmed = True
+                return result
+        if key_error is not None and not self._version_confirmed:
+            # Neither version decoded: start over with the usual one, and
+            # report the key rather than how the other version failed.
+            self._version = TUYA_VERSIONS[0]
+            raise key_error
         raise error
+
+    def _next_version(self) -> None:
+        index = TUYA_VERSIONS.index(self._version) + 1
+        self._version = TUYA_VERSIONS[index % len(TUYA_VERSIONS)]
 
     def _status_once(self) -> dict[int, Any]:
         device = self._device()

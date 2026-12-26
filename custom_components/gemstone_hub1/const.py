@@ -16,7 +16,8 @@ CONF_DEVICE_ID: Final = "device_id"
 CONF_LOCAL_KEY: Final = "local_key"
 
 # Tuya local protocol settings for this hub.
-TUYA_VERSION: Final = 3.4
+# Hub1 modules speak local protocol 3.4 or, on some units, 3.3. Tried in order.
+TUYA_VERSIONS: Final = (3.4, 3.3)
 TUYA_PORT: Final = 6668
 LOCAL_KEY_LENGTH: Final = 16
 

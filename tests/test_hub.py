@@ -165,6 +165,39 @@ async def test_status_errors(
     assert all(device.closed for device in FakeDevice.instances)
 
 
+async def test_protocol_33_hub(hass: HomeAssistant) -> None:
+    """A key error on 3.4 is retried on 3.3, which then sticks for writes too."""
+    FakeDevice.status_replies = [KEY_ERROR, {"dps": FULL}, {"dps": FULL}]
+    client = _client(hass)
+    assert (await client.async_status())[20] is True
+    await client.async_status()
+    await client.async_write([(20, False)])
+    versions = [device.kwargs["version"] for device in FakeDevice.instances]
+    assert versions == [3.4, 3.3, 3.3, 3.3]
+
+
+async def test_wrong_key_reported_when_other_version_times_out(
+    hass: HomeAssistant,
+) -> None:
+    """The key error wins, and the next poll starts from 3.4 again."""
+    FakeDevice.status_replies = [KEY_ERROR, UNREACHABLE, {"dps": FULL}]
+    client = _client(hass)
+    with pytest.raises(InvalidKey):
+        await client.async_status()
+    await client.async_status()
+    versions = [device.kwargs["version"] for device in FakeDevice.instances]
+    assert versions == [3.4, 3.3, 3.4]
+
+
+async def test_confirmed_version_is_kept_on_key_error(hass: HomeAssistant) -> None:
+    """Once a version has worked, a stray key error does not change it."""
+    FakeDevice.status_replies = [{"dps": FULL}, KEY_ERROR, {"dps": FULL}]
+    client = _client(hass)
+    await client.async_status()
+    await client.async_status()
+    assert {device.kwargs["version"] for device in FakeDevice.instances} == {3.4}
+
+
 async def test_status_recovers_on_retry(hass: HomeAssistant) -> None:
     """One failure followed by success is not an error."""
     FakeDevice.status_replies = [UNREACHABLE, {"dps": FULL}]

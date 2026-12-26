@@ -131,6 +131,21 @@ async def test_partial_status_on_first_poll_fails_setup(
     assert config_entry.state is ConfigEntryState.SETUP_RETRY
 
 
+async def test_first_poll_without_power_sets_up(
+    hass: HomeAssistant,
+    enable_custom_integrations: None,
+    fake_hub: FakeHub,
+    config_entry: MockConfigEntry,
+) -> None:
+    """A status with a mode but no power sets up with the power unknown."""
+    fake_hub.status_error = IncompleteStatus({21: "white", 22: 1000})
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert hass.states.get(LIGHT).state == "unknown"
+
+
 def _write_user_pack(config_dir: Path, rows: object) -> None:
     folder = config_dir / "gemstone_hub1"
     folder.mkdir(parents=True, exist_ok=True)

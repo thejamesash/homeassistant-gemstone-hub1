@@ -172,6 +172,10 @@ class GemstoneHub1Coordinator(DataUpdateCoordinator[Hub1Data]):
             dps = await self.client.async_status()
         except IncompleteStatus as err:
             if self.data is None:
+                if DP_MODE in err.dps:
+                    # Some hubs leave out DP 20 until they are first switched
+                    # on after a boot. Power is unknown until it is reported.
+                    return Hub1Data.from_dps(err.dps)
                 raise UpdateFailed(
                     translation_domain=DOMAIN,
                     translation_key="cannot_connect",

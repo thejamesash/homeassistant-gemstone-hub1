@@ -50,7 +50,7 @@ from .const import (
     DOMAIN,
 )
 from .discovery import async_default_networks, async_find_hub, parse_networks
-from .hub import CannotConnect, GemstoneHub1Client, InvalidKey
+from .hub import CannotConnect, GemstoneHub1Client, IncompleteStatus, InvalidKey
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -117,6 +117,9 @@ async def _async_validate(
         await client.async_status()
     except InvalidKey:
         return "invalid_auth"
+    except IncompleteStatus:
+        # The reply decoded, which needs the right key: this is the hub.
+        return None
     except CannotConnect:
         return "cannot_connect"
     except Exception:
