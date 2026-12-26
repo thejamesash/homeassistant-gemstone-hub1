@@ -63,9 +63,15 @@ CONF_DEVICE = "device"
 FALLBACK_NETWORK_HINT = "192.168.1.0/24"
 DEFAULT_COUNTRY_CODE = "1"
 
-_PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+# "new-password" keeps the browser from filling in the Home Assistant login it saved
+# for this address, which would then be sent to the Gemstone cloud.
+_PASSWORD = TextSelector(
+    TextSelectorConfig(type=TextSelectorType.PASSWORD, autocomplete="new-password")
+)
 # An email address or a phone number, so not the browser's email field.
-_ACCOUNT = TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT))
+_ACCOUNT = TextSelector(
+    TextSelectorConfig(type=TextSelectorType.TEXT, autocomplete="off")
+)
 
 STEP_MANUAL_SCHEMA = vol.Schema(
     {

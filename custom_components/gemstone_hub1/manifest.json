@@ -9,5 +9,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/coreyjansen/homeassistant-gemstone-hub1/issues",
   "requirements": ["tinytuya==1.22.0"],
-  "version": "0.1.2"
+  "version": "0.1.3"
 }

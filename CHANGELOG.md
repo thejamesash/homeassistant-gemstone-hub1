@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- Keep the browser from filling its saved Home Assistant login into the sign-in form.
+
 ## 0.1.2
 
 - Sign in with a phone number as well as an email address.
