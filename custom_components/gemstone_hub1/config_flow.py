@@ -64,7 +64,8 @@ FALLBACK_NETWORK_HINT = "192.168.1.0/24"
 DEFAULT_COUNTRY_CODE = "1"
 
 _PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
-_EMAIL = TextSelector(TextSelectorConfig(type=TextSelectorType.EMAIL))
+# An email address or a phone number, so not the browser's email field.
+_ACCOUNT = TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT))
 
 STEP_MANUAL_SCHEMA = vol.Schema(
     {
@@ -78,7 +79,7 @@ STEP_MANUAL_SCHEMA = vol.Schema(
 
 STEP_ACCOUNT_SCHEMA = vol.Schema(
     {
-        vol.Required(CONF_EMAIL): _EMAIL,
+        vol.Required(CONF_EMAIL): _ACCOUNT,
         vol.Required(CONF_PASSWORD): _PASSWORD,
         vol.Required(CONF_COUNTRY_CODE, default=DEFAULT_COUNTRY_CODE): str,
     }
@@ -552,7 +553,7 @@ class GemstoneHub1ConfigFlow(ConfigFlow, domain=DOMAIN):
 
         schema = vol.Schema(
             {
-                vol.Required(CONF_EMAIL): _EMAIL,
+                vol.Required(CONF_EMAIL): _ACCOUNT,
                 vol.Required(CONF_PASSWORD): _PASSWORD,
                 vol.Required(CONF_COUNTRY_CODE, default=DEFAULT_COUNTRY_CODE): str,
                 # Suggested rather than a default, so it can be cleared.

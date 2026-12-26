@@ -375,6 +375,41 @@ async def test_redirect_followed(mobile_api_url: str, expected: str) -> None:
 # Errors.
 
 
+async def test_phone_login_requests() -> None:
+    """A phone number uses the app's phone sign-in calls and field."""
+    client, session = make_client(TOKEN_REPLY, login_reply(), ok([]))
+    await client.login("+1 (403) 555-0123", PASSWORD, "1")
+    token, login = session.query(0), session.query(1)
+    assert token["a"] == "tuya.m.user.mobile.token.get"
+    assert json.loads(token["postData"]) == {
+        "countryCode": "1",
+        "mobile": "4035550123",
+    }
+    assert login["a"] == "tuya.m.user.mobile.passwd.login"
+    login_post = json.loads(login["postData"])
+    assert login_post["mobile"] == "4035550123"
+    assert "email" not in login_post
+    assert login_post["passwd"] == REF_PASSWD
+    assert PASSWORD not in login["postData"]
+
+
+@pytest.mark.parametrize(
+    ("phone", "country_code", "expected"),
+    [
+        ("4035550123", "1", "4035550123"),
+        ("403-555-0123", "1", "4035550123"),
+        ("14035550123", "1", "4035550123"),
+        ("+14035550123", "1", "4035550123"),
+        ("07700 900123", "44", "7700900123"),
+        ("+44 7700 900123", "44", "7700900123"),
+        ("0044 7700 900123", "44", "7700900123"),
+    ],
+)
+def test_normalize_phone(phone: str, country_code: str, expected: str) -> None:
+    """Every common way to write a number gives the same national digits."""
+    assert cloud.normalize_phone(phone, country_code) == expected
+
+
 @pytest.mark.parametrize("failing_call", [0, 1])
 async def test_login_rejected(failing_call: int) -> None:
     """success=false from either login call is an auth error with the cloud's text."""

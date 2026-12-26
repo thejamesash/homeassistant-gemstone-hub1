@@ -54,7 +54,7 @@ versions, use this one, which opens HACS (HACS must already be installed):
 
 **Settings → Devices & Services → Add Integration → Gemstone Lights Hub1**, then pick one:
 
-- **Sign in with Gemstone account** (easiest). Enter the email and password of the
+- **Sign in with Gemstone account** (easiest). Enter the email or phone number and password of the
   Gemstone Lights app and the account's phone country code (1 for the US and Canada).
   Home Assistant fetches the hub's device id and local key from the Gemstone cloud.
   The email and password are used once and are not stored. The cloud is not contacted

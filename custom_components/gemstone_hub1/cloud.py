@@ -16,6 +16,7 @@ import hashlib
 import hmac
 import json
 import logging
+import re
 import time
 import urllib.parse
 import uuid
@@ -165,6 +166,20 @@ def encrypt_password(password: str, modulus: int | str, exponent: int | str) -> 
     return f"{encrypted:x}"
 
 
+def normalize_phone(phone: str, country_code: str) -> str:
+    """Return the national digits of a phone number, as the app sends them."""
+    text = phone.strip()
+    digits = re.sub(r"\D", "", text)
+    if text.startswith("+"):
+        digits = digits.removeprefix(country_code)
+    elif digits.startswith(f"00{country_code}"):
+        digits = digits.removeprefix(f"00{country_code}")
+    elif country_code == "1" and len(digits) == 11:
+        # North American numbers have 10 digits, so this one starts with the 1.
+        digits = digits.removeprefix("1")
+    return digits.removeprefix("0")
+
+
 def _allowed_api_host(url: Any) -> str | None:
     """Return the host of an https URL under an allowed Tuya domain, else None."""
     if not isinstance(url, str) or not url:
@@ -300,12 +315,25 @@ class GemstoneCloud:
             raise CloudError("invalid_response", f"No result from {action}")
         return result
 
-    async def login(self, email: str, password: str, country_code: str = "1") -> None:
-        """Sign in. Afterwards requests carry the session id."""
+    async def login(
+        self, username: str, password: str, country_code: str = "1"
+    ) -> None:
+        """Sign in with an email address or a phone number.
+
+        Anything without an "@" is a phone number. Afterwards requests carry
+        the session id.
+        """
         self._sid = None
+        if "@" in username:
+            token_action = "tuya.m.user.email.token.create"
+            login_action = "tuya.m.user.email.password.login"
+            account = {"email": username}
+        else:
+            token_action = "tuya.m.user.mobile.token.get"
+            login_action = "tuya.m.user.mobile.passwd.login"
+            account = {"mobile": normalize_phone(username, country_code)}
         token = await self._login_call(
-            "tuya.m.user.email.token.create",
-            {"countryCode": country_code, "email": email},
+            token_action, {"countryCode": country_code, **account}
         )
         try:
             passwd = encrypt_password(password, token["publicKey"], token["exponent"])
@@ -315,10 +343,10 @@ class GemstoneCloud:
                 "invalid_response", "The login token reply is incomplete"
             ) from None
         result = await self._login_call(
-            "tuya.m.user.email.password.login",
+            login_action,
             {
                 "countryCode": country_code,
-                "email": email,
+                **account,
                 "passwd": passwd,
                 "token": login_token,
                 "ifencrypt": 1,

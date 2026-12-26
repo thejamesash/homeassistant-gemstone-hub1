@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Sign in with a phone number as well as an email address.
+
 ## 0.1.1
 
 Changes in this fork (thejamesash).

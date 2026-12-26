@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Gemstone Lights Hub1",
-        "description": "Connect to a first-generation Gemstone Lights hub over the local network (Tuya protocol 3.4). Signing in with your Gemstone account fetches the hub's local key for you.",
+        "description": "Connect to a first-generation Gemstone Lights hub over the local network (Tuya protocol 3.4 or 3.3). Signing in with your Gemstone account fetches the hub's local key for you.",
         "menu_options": {
           "account": "Sign in with Gemstone account",
           "manual": "Enter device ID and local key"
@@ -11,14 +11,14 @@
       },
       "account": {
         "title": "Sign in with Gemstone account",
-        "description": "Use the email and password of the Gemstone Lights app. They are used once to fetch the hub's local key and are not stored.",
+        "description": "Use the email or phone number and password of the Gemstone Lights app. They are used once to fetch the hub's local key and are not stored.",
         "data": {
-          "email": "Email",
+          "email": "Email or phone number",
           "password": "Password",
           "country_code": "Country code"
         },
         "data_description": {
-          "email": "The email address you sign in to the Gemstone Lights app with.",
+          "email": "The email address or phone number you sign in to the Gemstone Lights app with.",
           "password": "Your Gemstone account password. It is not stored.",
           "country_code": "Phone country code of the account, without the plus sign. 1 for the United States and Canada."
         }
@@ -67,16 +67,16 @@
       },
       "reconfigure_account": {
         "title": "Fetch the local key from your Gemstone account",
-        "description": "Sign in to fetch the hub's current local key. The email and password are not stored.",
+        "description": "Sign in to fetch the hub's current local key. The sign-in details are not stored.",
         "data": {
-          "email": "Email",
+          "email": "Email or phone number",
           "password": "Password",
           "country_code": "Country code",
           "host": "Host",
           "scan_network": "Network to search"
         },
         "data_description": {
-          "email": "The email address you sign in to the Gemstone Lights app with.",
+          "email": "The email address or phone number you sign in to the Gemstone Lights app with.",
           "password": "Your Gemstone account password. It is not stored.",
           "country_code": "Phone country code of the account, without the plus sign. 1 for the United States and Canada.",
           "host": "The hub's LAN IP address or host name. Leave it empty to search your network for the hub; the Gemstone cloud only knows its internet address.",
@@ -104,7 +104,7 @@
     "error": {
       "cannot_connect": "Failed to connect to the hub. Check the host and that the hub is powered and on the network.",
       "invalid_auth": "The hub rejected the local key. Check the device ID and local key.",
-      "invalid_account": "The Gemstone account rejected the sign-in. Check the email, password and country code. The cloud said: {cloud_message} ({cloud_code})",
+      "invalid_account": "The Gemstone account rejected the sign-in. Check the email or phone number, password and country code. The cloud said: {cloud_message} ({cloud_code})",
       "cloud_unreachable": "Could not reach the Gemstone cloud. Check the internet connection and try again. ({cloud_code}: {cloud_message})",
       "cloud_error": "The Gemstone cloud returned an error: {cloud_message} ({cloud_code})",
       "no_devices": "There are no devices with a local key on this Gemstone account.",
