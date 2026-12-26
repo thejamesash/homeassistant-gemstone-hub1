@@ -51,6 +51,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: GemstoneConfigEntry) -> 
     coordinator = GemstoneHub1Coordinator(hass, entry, client, library)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
+    client.start_listening(coordinator.async_handle_announcement)
+    entry.async_on_unload(client.async_stop_listening)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 

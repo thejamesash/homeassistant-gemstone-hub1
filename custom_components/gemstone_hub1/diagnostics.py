@@ -51,6 +51,13 @@ async def async_get_config_entry_diagnostics(
             "brightness": coordinator.live.brightness,
         },
         "speed": coordinator.speed,
+        "listener": None
+        if (listener := coordinator.client.listener) is None
+        else {
+            "connected": listener.connected,
+            "times_stepped_aside": listener.times_stepped_aside,
+        },
+        "announcements": list(coordinator.announcements),
         "selected_folder": coordinator.selected_folder,
         "library": {
             "patterns": len(library),

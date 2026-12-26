@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- Listen for changes the hub announces, to follow patterns and colours started in
+  the phone app. Diagnostics list the latest announcements.
+- Wait for the hub to settle after switching it on, so that it no longer goes back
+  to its last pattern instead of the one asked for.
+
 ## 0.1.3
 
 - Keep the browser from filling its saved Home Assistant login into the sign-in form.

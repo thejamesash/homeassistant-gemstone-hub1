@@ -1,8 +1,8 @@
 """Local Tuya client for the Gemstone Hub1.
 
-Every operation opens its own connection, sends its batch and closes it again.
-Nothing holds the socket open between operations, so the vendor phone app can
-still connect to the hub. All tinytuya calls are blocking and run in the
+Every operation opens its own connection, sends its batch and closes it again. A
+separate listener (listener.py) holds one more open to hear about changes made
+elsewhere, and gives it up when a command cannot connect. All tinytuya calls are blocking and run in the
 executor, serialised by one asyncio lock.
 
 Never log the tinytuya Device object: its repr includes the local key.
@@ -13,7 +13,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any
 
 import tinytuya
@@ -27,6 +27,7 @@ from .const import (
     TUYA_VERSIONS,
     WRITE_GAP,
 )
+from .listener import HubListener
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -119,6 +120,7 @@ class GemstoneHub1Client:
         # The protocol version is settled by the first status that decodes.
         self._version = TUYA_VERSIONS[0]
         self._version_confirmed = False
+        self.listener: HubListener | None = None
         # Instance attributes so tests can shorten them.
         self.write_gap = WRITE_GAP
         self.retry_delay = RETRY_DELAY
@@ -147,7 +149,28 @@ class GemstoneHub1Client:
         async with self._lock:
             await self._hass.async_add_executor_job(self._write, list(dps))
 
+    def start_listening(self, on_dps: Callable[[dict[int, Any]], None]) -> None:
+        """Report announced DPs to ``on_dps`` in the event loop."""
+
+        def forward(dps: dict[int, Any]) -> None:
+            self._hass.loop.call_soon_threadsafe(on_dps, dps)
+
+        self.listener = HubListener("gemstone_hub1", self._device, forward)
+        self.listener.start()
+
+    async def async_stop_listening(self) -> None:
+        """Stop the listener."""
+        if (listener := self.listener) is not None:
+            self.listener = None
+            await self._hass.async_add_executor_job(listener.stop)
+
     # Blocking helpers below: executor only.
+
+    def _make_room(self, err: GemstoneHub1Error) -> None:
+        """Give up the listener's connection when a command could not connect."""
+        if self.listener is None or isinstance(err, IncompleteStatus):
+            return
+        self.listener.step_aside()
 
     def _device(self) -> tinytuya.Device:
         if len(self._local_key) != LOCAL_KEY_LENGTH:
@@ -181,6 +204,7 @@ class GemstoneHub1Client:
                 result = self._status_once()
             except GemstoneHub1Error as err:
                 error = err
+                self._make_room(err)
                 if isinstance(err, IncompleteStatus):
                     # It decoded, so key and version are both right.
                     self._version_confirmed = True
@@ -261,6 +285,7 @@ class GemstoneHub1Client:
                     done += 1
             except GemstoneHub1Error as err:
                 error = err
+                self._make_room(err)
                 _LOGGER.debug(
                     "Write to %s failed after %s of %s DPs (attempt %s): %s",
                     self._host,

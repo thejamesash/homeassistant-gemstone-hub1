@@ -1,15 +1,18 @@
 """Polling coordinator and command logic for the Gemstone Hub1.
 
-The hub reports DPs 20 to 26 when polled, but DP 101 (patterns and live RGBW
-colours) is write-only. What DP 101 is showing is therefore optimistic state
-that this coordinator keeps: ``active`` for a pattern, ``live`` for a live
+The hub reports DPs 20 to 26 when polled, but never DP 101 (patterns and live
+RGBW colours). It only announces that one to connected clients when it changes,
+so what it is showing is state that this coordinator keeps, from what it sends
+and from what the listener hears: ``active`` for a pattern, ``live`` for a live
 colour. At most one of them is set. Entities only read state from here and
 send every command through here.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
+from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -19,10 +22,12 @@ from homeassistant.core import CALLBACK_TYPE, HassJob, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .const import (
     DEFAULT_SPEED,
     DOMAIN,
+    POWER_ON_SETTLE,
     RESTART_REFRESH_DELAY,
     SCAN_INTERVAL,
     direction_valid,
@@ -42,6 +47,7 @@ from .protocol import (
     Pattern,
     brightness_to_tuya,
     decode_hsv,
+    decode_live_color,
     encode_hsv,
     encode_live_color,
     encode_restart,
@@ -145,6 +151,8 @@ class GemstoneHub1Coordinator(DataUpdateCoordinator[Hub1Data]):
         # Bumped on every DP 101 send, so a poll that started before the send
         # does not take the snapshot.
         self._generation = 0
+        # What the hub announced lately, newest last, for the diagnostics.
+        self.announcements: deque[dict[str, Any]] = deque(maxlen=40)
         # Cancels the delayed poll scheduled after a restart command.
         self._unsub_restart_refresh: CALLBACK_TYPE | None = None
 
@@ -205,6 +213,58 @@ class GemstoneHub1Coordinator(DataUpdateCoordinator[Hub1Data]):
         if showing and generation == self._generation:
             self._check_external_change(data)
         return data
+
+    @callback
+    def async_handle_announcement(self, dps: dict[int, Any]) -> None:
+        """Take over a change the hub announced, whoever made it."""
+        self.announcements.append(
+            {
+                "at": dt_util.utcnow().isoformat(),
+                "dps": {str(dp): value for dp, value in dps.items()},
+            }
+        )
+        if self.data is None:
+            return
+        if (dp101 := dps.get(DP_PATTERN)) is not None:
+            self._take_over_dp101(dp101)
+        merged = dict(self.data.dps)
+        merged.update((dp, v) for dp, v in dps.items() if dp != DP_PATTERN)
+        self.data = Hub1Data.from_dps(merged)
+        self.async_update_listeners()
+
+    def _take_over_dp101(self, dp101: Any) -> None:
+        try:
+            pattern = Pattern.decode(dp101)
+        except ValueError:
+            try:
+                rgbw = decode_live_color(dp101)
+            except ValueError:
+                # A per-pixel design, a restart or something else unreadable.
+                _LOGGER.debug("Ignoring announced DP 101 value of another type")
+                return
+            if self.live is not None and self.live.encode() == dp101:
+                return  # our own colour coming back
+            level = max(rgbw)
+            if level == 0:
+                return
+            self.active = None
+            self.live = LiveColor(
+                rgbw=tuple(round(channel * 255 / level) for channel in rgbw),  # type: ignore[arg-type]
+                brightness=level,
+            )
+        else:
+            if self.active is not None and self.active.pattern == pattern:
+                return  # our own pattern coming back
+            item = self.library.match(pattern)
+            self.live = None
+            self.speed = pattern.speed
+            self.active = ActivePattern(
+                pattern=pattern,
+                label=item.label if item else None,
+                source=(item.folder, item.name) if item else None,
+            )
+        self._generation += 1
+        self._snapshot = None
 
     def _check_external_change(self, data: Hub1Data) -> None:
         """Forget the pattern or live colour when another controller changed the hub."""
@@ -472,8 +532,14 @@ class GemstoneHub1Coordinator(DataUpdateCoordinator[Hub1Data]):
         ``clear_playback`` forgets both after a solid colour or white command.
         With ``refresh`` False only the write happens (used for a restart).
         """
+        was_on = self.data is not None and self.data.is_on is True
         try:
-            await self.client.async_write(writes)
+            if not was_on and len(writes) > 1 and writes[0] == (DP_POWER, True):
+                await self.client.async_write(writes[:1])
+                await asyncio.sleep(POWER_ON_SETTLE)
+                await self.client.async_write(writes[1:])
+            else:
+                await self.client.async_write(writes)
         except InvalidKey as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,

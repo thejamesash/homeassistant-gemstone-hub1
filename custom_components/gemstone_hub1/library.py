@@ -232,6 +232,27 @@ class PatternLibrary:
                 return [by_label[hit].label for hit in hits]
         return _close_by_name(name, self._entries)
 
+    def match(self, pattern: Pattern) -> LibraryPattern | None:
+        """Return the library pattern this is, if any.
+
+        An exact match wins. Otherwise speed and brightness are ignored, as the
+        app changes those for a library pattern without renaming it.
+        """
+        looser: LibraryPattern | None = None
+        for entry in self._entries:
+            known = entry.pattern
+            if known == pattern:
+                return entry
+            if (
+                looser is None
+                and known.colors == pattern.colors
+                and known.animation == pattern.animation
+                and known.direction == pattern.direction
+                and known.background == pattern.background
+            ):
+                looser = entry
+        return looser
+
     def __len__(self) -> int:
         return len(self._entries)
 

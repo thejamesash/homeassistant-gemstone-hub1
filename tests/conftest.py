@@ -53,6 +53,8 @@ class FakeHub:
         self.write_error: Exception | None = None
         # If set, the next status call raises this (for partial replies).
         self.next_status_error: Exception | None = None
+        # Set by the client; call it with DPs to act as the hub announcing them.
+        self.announce: Any = None
 
     def client(
         self, hass: Any, host: str, device_id: str, local_key: str
@@ -68,6 +70,14 @@ class FakeClient:
         """Bind to a FakeHub."""
         self.hub = hub
         self.host = host
+        self.listener = None
+
+    def start_listening(self, on_dps: Any) -> None:
+        """Keep the callback so tests can announce DPs."""
+        self.hub.announce = on_dps
+
+    async def async_stop_listening(self) -> None:
+        """Nothing to stop."""
 
     async def async_status(self) -> dict[int, Any]:
         """Return the fake DPs."""
@@ -88,6 +98,16 @@ class FakeClient:
             self.hub.host_writes.append((self.host, dp, value))
             if dp != 101:
                 self.hub.dps[dp] = value
+
+
+@pytest.fixture(autouse=True)
+def no_power_on_wait() -> Generator[None]:
+    """Do not really wait for the fake hub to settle."""
+    if not HAS_HA:
+        yield
+        return
+    with patch("custom_components.gemstone_hub1.coordinator.POWER_ON_SETTLE", 0):
+        yield
 
 
 @pytest.fixture

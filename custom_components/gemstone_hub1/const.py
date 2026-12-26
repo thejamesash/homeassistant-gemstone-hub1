@@ -31,6 +31,16 @@ RETRY_DELAY: Final = 0.5
 # writes that arrive back to back.
 WRITE_GAP: Final = 0.3
 
+# Seconds a hub needs after being switched on. It restores its last pattern then,
+# which overrides anything sent sooner. Seen on a real hub.
+POWER_ON_SETTLE: Final = 2.5
+
+# Listener connection: seconds between keep-alives, before reconnecting, and how
+# long it stays away after a command could not connect.
+LISTEN_HEARTBEAT: Final = 9.0
+LISTEN_RECONNECT_DELAY: Final = 5.0
+LISTEN_PAUSE: Final = 600.0
+
 SCAN_INTERVAL: Final = timedelta(seconds=30)
 
 # Finding the hub when the host is left blank in the config flow.
