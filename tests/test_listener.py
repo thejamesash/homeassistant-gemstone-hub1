@@ -11,12 +11,15 @@ import pytest
 
 pytest.importorskip("pytest_homeassistant_custom_component")
 
+from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.gemstone_hub1.library import PatternLibrary
 from custom_components.gemstone_hub1.listener import HubListener
 from custom_components.gemstone_hub1.protocol import Pattern, encode_live_color
+from custom_components.gemstone_hub1.saved import SavedPatterns
+from custom_components.gemstone_hub1.storage import domain_data
 
 from .conftest import FakeHub
 
@@ -105,6 +108,57 @@ async def test_pattern_waits_for_the_hub_to_come_on(
         await coordinator.async_play_library(VINTAGE)
     assert waits[0] == [20]
     assert [dp for dp, _ in fake_hub.writes] == [20, 101]
+
+
+async def _reload(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_pattern_survives_a_restart(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    fake_hub: FakeHub,
+    hass_storage: dict[str, Any],
+) -> None:
+    """What was showing comes back, from storage, without touching the lights."""
+    fake_hub.announce({101: VINTAGE.pattern.encode()})
+    await hass.async_block_till_done()
+    # Home Assistant writes everything out like this when it stops.
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_FINAL_WRITE)
+    await hass.async_block_till_done()
+    stored = hass_storage["gemstone_hub1.saved"]["data"]["playing"]
+    assert stored[init_integration.entry_id]["dp101"] == VINTAGE.pattern.encode()
+
+    saved = SavedPatterns(hass)
+    await saved.async_load()
+    domain_data(hass).saved = saved
+    await _reload(hass, init_integration)
+    assert hass.states.get(LIGHT).attributes["pattern"] == VINTAGE.label
+    assert fake_hub.writes == []
+
+
+async def test_colour_survives_a_restart(
+    hass: HomeAssistant, init_integration: MockConfigEntry, fake_hub: FakeHub
+) -> None:
+    """The same goes for a live colour."""
+    fake_hub.announce({101: encode_live_color((0, 0, 0, 255))})
+    await hass.async_block_till_done()
+    await _reload(hass, init_integration)
+    assert hass.states.get(LIGHT).attributes["rgbw_color"] == (0, 0, 0, 255)
+
+
+async def test_nothing_restored_after_another_change(
+    hass: HomeAssistant, init_integration: MockConfigEntry, fake_hub: FakeHub
+) -> None:
+    """A plain colour set meanwhile wins over the remembered pattern."""
+    fake_hub.announce({101: VINTAGE.pattern.encode()})
+    await hass.async_block_till_done()
+    fake_hub.dps[21] = "colour"
+    fake_hub.dps[24] = "00f003e803e8"
+    await _reload(hass, init_integration)
+    assert hass.states.get(LIGHT).attributes["pattern"] is None
+    assert domain_data(hass).saved.playing == {}
 
 
 class FakeSocketDevice:

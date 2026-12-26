@@ -1,4 +1,4 @@
-"""Favourites, recently played patterns and the household's own patterns.
+"""Favourites, recent and own patterns, and what each hub was showing.
 
 Shared by every hub and every user, and kept in Home Assistant's storage. The
 own patterns are also merged into the library under the folder "My patterns", so
@@ -35,6 +35,9 @@ class SavedPatterns:
         self.favourites: list[list[str]] = []
         self.recent: list[list[str]] = []
         self.own: dict[str, str] = {}
+        # Per config entry: the DP 101 value showing, and the plain mode and
+        # colour the hub reported with it.
+        self.playing: dict[str, dict[str, Any]] = {}
 
     async def async_load(self) -> None:
         """Read the stored collection."""
@@ -42,14 +45,29 @@ class SavedPatterns:
         self.favourites = [list(key) for key in data.get("favourites", [])]
         self.recent = [list(key) for key in data.get("recent", [])]
         self.own = dict(data.get("own", {}))
+        self.playing = dict(data.get("playing", {}))
 
     def as_dict(self) -> dict[str, Any]:
-        """Return everything, as stored and as sent to the card."""
+        """Return what the card shows."""
         return {
             "favourites": self.favourites,
             "recent": self.recent,
             "own": self.own,
         }
+
+    def _stored(self) -> dict[str, Any]:
+        return {**self.as_dict(), "playing": self.playing}
+
+    @callback
+    def remember_playing(self, entry_id: str, playing: dict[str, Any] | None) -> None:
+        """Keep what a hub shows for after a restart. None forgets it."""
+        if self.playing.get(entry_id) == playing:
+            return
+        if playing is None:
+            del self.playing[entry_id]
+        else:
+            self.playing[entry_id] = playing
+        self._store.async_delay_save(self._stored, _SAVE_DELAY)
 
     def merged_into(self, library: PatternLibrary) -> PatternLibrary:
         """Return the library with the own patterns in their folder."""
@@ -106,5 +124,5 @@ class SavedPatterns:
 
     @callback
     def _changed(self) -> None:
-        self._store.async_delay_save(self.as_dict, _SAVE_DELAY)
+        self._store.async_delay_save(self._stored, _SAVE_DELAY)
         async_dispatcher_send(self._hass, SIGNAL_SAVED_CHANGED)

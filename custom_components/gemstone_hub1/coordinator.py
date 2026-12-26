@@ -152,6 +152,9 @@ class GemstoneHub1Coordinator(DataUpdateCoordinator[Hub1Data]):
         # Bumped on every DP 101 send, so a poll that started before the send
         # does not take the snapshot.
         self._generation = 0
+        # Nothing is remembered before the last session has been restored: the
+        # first poll knows of no pattern and would forget it.
+        self._remembering = False
         # What the hub announced lately, newest last, for the diagnostics.
         self.announcements: deque[dict[str, Any]] = deque(maxlen=40)
         # Cancels the delayed poll scheduled after a restart command.
@@ -233,7 +236,52 @@ class GemstoneHub1Coordinator(DataUpdateCoordinator[Hub1Data]):
         self.data = Hub1Data.from_dps(merged)
         self.async_update_listeners()
 
-    def _take_over_dp101(self, dp101: Any) -> None:
+    @callback
+    def async_restore_playing(self) -> None:
+        """Pick up what the hub was showing before Home Assistant restarted.
+
+        Skipped when the hub reports another plain mode or colour than it did
+        then, as someone changed it since. Sends nothing to the hub.
+        """
+        self._remembering = True
+        saved = domain_data(self.hass).saved
+        if saved is None:
+            return
+        playing = saved.playing.get(self.config_entry.entry_id)
+        if playing is None:
+            return
+        if self._plain_look() == [playing.get("mode"), playing.get("color")]:
+            self._take_over_dp101(playing.get("dp101"), note=False)
+        else:
+            saved.remember_playing(self.config_entry.entry_id, None)
+
+    def _plain_look(self) -> list[Any]:
+        return [self.data.mode, self.data.dps.get(DP_COLOR)]
+
+    @callback
+    def async_update_listeners(self) -> None:
+        """Update the entities, and remember what is showing."""
+        super().async_update_listeners()
+        saved = domain_data(self.hass).saved
+        if (
+            not self._remembering
+            or saved is None
+            or self.data is None
+            or not self.last_update_success
+        ):
+            return
+        playing: dict[str, Any] | None = None
+        if self.active is not None or self.live is not None:
+            mode, color = self._plain_look()
+            dp101 = (
+                self.active.pattern.encode()
+                if self.active is not None
+                else self.live.encode()  # type: ignore[union-attr]
+            )
+            playing = {"dp101": dp101, "mode": mode, "color": color}
+        saved.remember_playing(self.config_entry.entry_id, playing)
+
+    def _take_over_dp101(self, dp101: Any, *, note: bool = True) -> None:
         try:
             pattern = Pattern.decode(dp101)
         except ValueError:
@@ -264,7 +312,8 @@ class GemstoneHub1Coordinator(DataUpdateCoordinator[Hub1Data]):
                 label=item.label if item else None,
                 source=(item.folder, item.name) if item else None,
             )
-            self._note_played()
+            if note:
+                self._note_played()
         self._generation += 1
         self._snapshot = None
 

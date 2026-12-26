@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Remember what each hub is showing across a Home Assistant restart.
+
 ## 0.3.0
 
 - Dashboard card with the app's controls: power, brightness, the pattern library

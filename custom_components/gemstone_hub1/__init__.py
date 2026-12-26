@@ -63,11 +63,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: GemstoneConfigEntry) -> 
     )
     coordinator = GemstoneHub1Coordinator(hass, entry, client, library)
     await coordinator.async_config_entry_first_refresh()
+    coordinator.async_restore_playing()
     entry.runtime_data = coordinator
     client.start_listening(coordinator.async_handle_announcement)
     entry.async_on_unload(client.async_stop_listening)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: GemstoneConfigEntry) -> None:
+    """Forget what a removed hub was showing."""
+    if (saved := domain_data(hass).saved) is not None:
+        saved.remember_playing(entry.entry_id, None)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: GemstoneConfigEntry) -> bool:
